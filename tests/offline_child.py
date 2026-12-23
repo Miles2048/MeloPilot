@@ -5,6 +5,11 @@ from pathlib import Path
 
 
 def guard(event, args):
+    # Windows asyncio creates its internal wake-up socket pair over loopback.
+    if (sys.platform == "win32" and event == "socket.connect"
+            and args[1][0] in ("127.0.0.1", "::1")
+            and sys._getframe(1).f_globals.get("__name__") == "socket"):
+        return
     if event in {"socket.connect", "socket.getaddrinfo", "subprocess.Popen", "os.system",
                  "os.posix_spawn", "os.exec"}:
         raise PermissionError(f"unexpected offline activity: {event}")

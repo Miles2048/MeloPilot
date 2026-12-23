@@ -11,7 +11,7 @@ def profile_lock(directory, name, *, login=False):
     if not (directory / name).is_dir() and not login:
         raise RuntimeError("AUTH_REQUIRED")
     marker = directory / (name + ".release")
-    with (directory / (name + ".lock")).open("a+") as lock:
+    with (directory / (name + ".lock")).open("a+b", buffering=0) as lock:
         # Lock a byte outside the status string so other Windows clients can
         # still distinguish an interactive login from an idle worker.
         deadline = time.monotonic() + 6
@@ -27,7 +27,7 @@ def profile_lock(directory, name, *, login=False):
                 break
             except (BlockingIOError, PermissionError):
                 lock.seek(0)
-                if lock.read(8) == "login":
+                if lock.read(8) == b"login":
                     raise RuntimeError("LOGIN_IN_PROGRESS") from None
                 if time.monotonic() >= deadline:
                     raise RuntimeError("PROFILE_BUSY") from None
@@ -36,6 +36,6 @@ def profile_lock(directory, name, *, login=False):
         marker.unlink(missing_ok=True)
         lock.seek(0)
         lock.truncate()
-        lock.write("login" if login else "worker")
+        lock.write(b"login" if login else b"worker")
         lock.flush()
         yield marker

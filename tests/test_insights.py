@@ -1,3 +1,4 @@
+from contextlib import closing
 import unittest
 from unittest.mock import Mock
 from music_mcp.insights import discover, stats, overlaps, lookup
@@ -48,9 +49,7 @@ class InsightTests(unittest.TestCase):
         lib.submit.assert_not_called()
 
     def test_unmapped_prefix_preserves_members_and_blocks_changes(self):
-        with TemporaryDirectory() as d:
-            db=journal(Path(d)/"db")
-            self.addCleanup(db.close)
+        with TemporaryDirectory() as d, closing(journal(Path(d)/"db")) as db:
             lib=Library()
             read=lib.get_playlist_tracks
             def rows(pid):
