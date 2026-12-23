@@ -13,7 +13,9 @@ from .planner import preview
 
 ACTIONS = {"create_playlist": "create", "add_songs_to_playlist": "append",
            "rename_playlist": "rename", "remove_song_from_playlist": "remove"}
-MANAGEMENT = set(ACTIONS) | {"apply_playlist_change", "get_operation", "list_operations", "recover_operations"}
+BACKUP_TOOLS = {"backup_playlist", "list_playlist_backups", "get_playlist_backup",
+                "restore_playlist_backup", "undo_playlist_change"}
+MANAGEMENT = BACKUP_TOOLS | set(ACTIONS) | {"apply_playlist_change", "get_operation", "list_operations", "recover_operations"}
 ID = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,127}")
 PENDING = ("submitting", "submitted", "outcome_unknown")
 
@@ -33,6 +35,13 @@ def journal(path: Path):
     db = sqlite3.connect(path, timeout=5)
     db.row_factory = sqlite3.Row
     db.executescript("""
+        CREATE TABLE IF NOT EXISTS backups(
+            backup_id TEXT PRIMARY KEY,scope TEXT,pid TEXT,name TEXT,created INTEGER,count INTEGER,tracks TEXT);
+        CREATE TABLE IF NOT EXISTS verified_snapshots(
+            plan_id TEXT PRIMARY KEY,scope TEXT,pid TEXT,snapshot TEXT,undo_of TEXT);
+        CREATE INDEX IF NOT EXISTS snapshot_target ON verified_snapshots(scope,pid);
+        CREATE TABLE IF NOT EXISTS cached_lists(
+            scope TEXT,pid TEXT,stamp TEXT,fetched INTEGER,payload TEXT,PRIMARY KEY(scope,pid));
         CREATE TABLE IF NOT EXISTS changes (
             plan_id TEXT PRIMARY KEY, scope TEXT NOT NULL, target TEXT NOT NULL,
             expires REAL NOT NULL, payload TEXT NOT NULL, state TEXT NOT NULL,
@@ -64,10 +73,10 @@ def journal(path: Path):
     return db
 
 
-def snapshot(library, pid, *, append_prefix=0):
+def snapshot(library, pid, *, append_prefix=0, allow_readonly=False):
     require(ID.fullmatch(pid), "INVALID_PLAYLIST_ID")
     meta = library.playlist_meta(pid)
-    require(meta["id"] == pid and meta.get("editable") is not False, "PLAYLIST_UNAVAILABLE")
+    require(meta["id"] == pid and (allow_readonly or meta.get("editable") is not False), "PLAYLIST_UNAVAILABLE")
     rows = library.get_playlist_tracks(pid)
     require(all(row.get("index") == i and row.get("id") and (row.get("catalog_id") or
                 (i <= append_prefix and row.get("type") == "library-songs" and
@@ -165,6 +174,9 @@ class Changes:
 
     def prepare(self, operation, **args):
         plan = build_plan(self.lib, ACTIONS[operation], args)
+        return self.store(plan)
+
+    def store(self, plan):
         plan["permission_mode"] = self.mode()
         key = secrets.token_hex(16)
         target = ("id:" + plan["playlist_id"] if plan["playlist_id"]
@@ -194,6 +206,11 @@ class Changes:
         report = dict(plan_id=key, state=state, expires_at=r["expires"], **summary(plan),
                       permission_mode=mode, confirmation_required=prompt,
                       **json.loads(r["result"] or "{}"))
+        for field in ("undo_of","remaining_after_step","original_position","restored_from"):
+            if field in plan:
+                report[field] = plan[field]
+        if self.db.execute("SELECT 1 FROM backups WHERE scope=? AND backup_id=?", (self.scope,key)).fetchone():
+            report["backup_id"] = key
         report["events"] = [dict(e) for e in self.db.execute(
             "SELECT state,at FROM operation_events WHERE plan_id=? ORDER BY seq", (key,))]
         if state in PENDING:
@@ -256,7 +273,7 @@ class Changes:
         if plan["action"] == "remove":
             self.lib.prepare_removal(plan)
         if plan["playlist_id"]:
-            current, _ = snapshot(self.lib, plan["playlist_id"],
+            current, rows = snapshot(self.lib, plan["playlist_id"],
                                   append_prefix=len(plan["before"]["ids"]) if plan["action"] == "append" else 0)
             require(current == plan["before"], "STALE_PLAN")
         if plan["action"] in ("create", "rename"):
@@ -267,9 +284,16 @@ class Changes:
         # cannot claim the same target or request. No transaction spans a network call.
         try:
             with self.db:
+                from .backups import check_anchor, save
+                self.db.execute("BEGIN IMMEDIATE")
+                check_anchor(self,plan)
                 updated = self.db.execute("""UPDATE changes SET state='submitting',request_id=?
                     WHERE plan_id=? AND state='awaiting_confirmation' AND expires>?""",
                     (request_id, key, time.time())).rowcount
+                if updated and plan["playlist_id"]:
+                    save(self,plan["playlist_id"],current,rows,key)
+                    self.db.execute("DELETE FROM cached_lists WHERE scope=? AND pid=?",
+                                    (self.scope,plan["playlist_id"]))
         except sqlite3.IntegrityError:
             raise Refused("REQUEST_OR_TARGET_BUSY") from None
         if not updated:
@@ -377,15 +401,22 @@ class Changes:
                     "MEMBERS_CHANGED", "NOT_UNIQUE", "NAME_NOT_FOUND", "AUTH_REQUIRED", "INCOMPLETE_PAGE", "INCOMPLETE_SNAPSHOT",
                     "LIBRARY_FORBIDDEN", "PLAYLIST_UNAVAILABLE"} else "READ_FAILED"
             with self.db:
-                self.db.execute("""UPDATE changes SET state=?,result=? WHERE plan_id=?
+                updated = self.db.execute("""UPDATE changes SET state=?,result=? WHERE plan_id=?
                                    AND state IN ('submitting','submitted','outcome_unknown')""",
                                 ("verified" if details["verified"] else "outcome_unknown",
-                                 json.dumps(details), key))
+                                 json.dumps(details), key)).rowcount
+                if updated and details["verified"]:
+                    self.db.execute("INSERT INTO verified_snapshots VALUES(?,?,?,?,?)",
+                                    (key,self.scope,pid,json.dumps(now),plan.get("undo_of")))
+                    self.db.execute("DELETE FROM cached_lists WHERE scope=? AND pid=?", (self.scope,pid))
             if details["verified"]:
                 break
         return self.status(key, reconcile=False)
 
     def dispatch(self, operation, params):
+        if operation in BACKUP_TOOLS:
+            from .backups import dispatch
+            return dispatch(self,operation,params)
         if operation == "list_operations":
             return self.history(**params)
         if operation == "recover_operations":

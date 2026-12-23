@@ -1,5 +1,8 @@
 """MCP registration. The four intent tools only prepare local plans."""
 from mcp.types import ToolAnnotations
+from pathlib import Path
+from typing import Literal
+import json
 
 def register(app, invoke):
     preview = ToolAnnotations(destructiveHint=False, openWorldHint=True)
@@ -55,3 +58,42 @@ def register(app, invoke):
         """Reconcile up to 5 interrupted operations by readback only, updating local history.
         Never resubmit changes. Use next_before for older items, get_operation for details."""
         return invoke("recover_operations", limit=limit, before=before)
+
+    @app.tool(annotations=preview)
+    def backup_playlist(playlist_id: str) -> str:
+        """Save a fresh ordered playlist snapshot locally. No Apple Music changes."""
+        return invoke("backup_playlist",playlist_id=playlist_id)
+
+    @app.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False))
+    def list_playlist_backups(playlist_id: str | None=None, limit: int=20, before: int | None=None) -> str:
+        """Find automatic pre-write and manual backups in this login. Page via next_before."""
+        return invoke("list_playlist_backups",playlist_id=playlist_id,limit=limit,before=before)
+
+    @app.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False))
+    def get_playlist_backup(backup_id: str) -> str:
+        """Read the full ordered local snapshot as JSON, including unmapped tracks."""
+        return invoke("get_playlist_backup",backup_id=backup_id)
+
+    @app.tool(annotations=preview)
+    def export_playlist_backup(backup_id: str, format_name: Literal["json","csv"]="json") -> str:
+        """On request save a backup in ~/MeloPilot Backups. CSV is for viewing only."""
+        from .backups import export
+        data = json.loads(invoke("get_playlist_backup",backup_id=backup_id))
+        if data.get("state")=="refused":
+            return json.dumps(data)
+        return json.dumps(export(data,format_name,Path.home()/"MeloPilot Backups"),ensure_ascii=False)
+
+    @app.tool(annotations=preview)
+    def restore_playlist_backup(backup_id: str, new_name: str) -> str:
+        """Preview restoring tracks in order into a NEW named copy. Never overwrites the original.
+        Only apply via apply_playlist_change if the user requested creation of a copy."""
+        return invoke("restore_playlist_backup",backup_id=backup_id,new_name=new_name)
+
+    @app.tool(annotations=preview)
+    def undo_playlist_change(plan_id: str, allow_append_at_end: bool=False) -> str:
+        """Preview inverse of latest verified rename, append or removal. Pass original plan_id.
+        For a batch append remove one tail item per step. Only for a requested undo apply each
+        preview with a new request_id, verify, then repeat with original plan_id until
+        remaining_after_step=0. Stop on any uncertainty. For non-tail removals offer ordered
+        copy or explicit user consent to append at end. Never delete a playlist."""
+        return invoke("undo_playlist_change",plan_id=plan_id,allow_append_at_end=allow_append_at_end)

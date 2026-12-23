@@ -19,6 +19,9 @@ from music_mcp.removal import open_removal, click_removal
 from music_mcp.library import read
 from music_mcp.insights import TOOLS, lookup
 from music_mcp.provider import Track
+from music_mcp.cache import cached
+
+CACHE_OPS = {"cache_index", "cache_one", "cache_library"}
 
 MUSICKIT = (Path(__file__).parent / "music_mcp/musickit.js").read_text(encoding="utf-8")
 SUBMIT = (Path(__file__).parent / "music_mcp/submit.js").read_text(encoding="utf-8")
@@ -123,7 +126,7 @@ class BrowserSession:
 
 def execute(data, *, manage=False, session=None):
     operation = data["operation"]
-    if operation not in READS | TOOLS | {"get_status", "library_page"} and not (manage and operation in MANAGEMENT):
+    if operation not in READS | TOOLS | {"get_status", "library_page"} and not (manage and operation in MANAGEMENT | CACHE_OPS):
         raise ValueError("UNSUPPORTED_OPERATION")
     if session is None:
         with closing(BrowserSession()) as one:
@@ -151,6 +154,8 @@ def execute(data, *, manage=False, session=None):
     with closing(journal(CONFIG_DIR / "operations.sqlite")) as db:
         changes = Changes(lib, db, scope, confirm, mode=lambda: read_mode(CONFIG_DIR))
         try:
+            if operation in CACHE_OPS:
+                return cached(db, scope, lib, operation, data["params"])
             return changes.dispatch(operation, data["params"])
         except Refused as exc:
             return {"state": "refused", "reason": str(exc)}

@@ -1,6 +1,6 @@
 #!/bin/zsh
 set -eu
-exe="$HOME/Library/Application Support/MeloPilot/0.7.0/MeloPilot"
+exe="$HOME/Library/Application Support/MeloPilot/0.9.0/MeloPilot"
 if [[ ! -x "$exe" ]]; then
   echo "请先双击 01-安装.command。"
   exit 1

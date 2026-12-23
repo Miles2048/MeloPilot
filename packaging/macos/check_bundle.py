@@ -10,7 +10,8 @@ import os
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-EXPECTED = {"prepare_music_report", "generate_music_report", "list_playlists", "get_playlist_info", "analyze_playlist", "compare_playlists",
+EXPECTED = {"export_playlist_backup", "sync_music_cache", "backup_playlist", "list_playlist_backups", "get_playlist_backup",
+            "restore_playlist_backup", "undo_playlist_change", "prepare_music_report", "generate_music_report", "list_playlists", "get_playlist_info", "analyze_playlist", "compare_playlists",
             "get_track_details", "resolve_tracks", "list_operations", "recover_operations", "get_status", "start_login", "search_songs", "get_my_playlists", "get_playlist_tracks", "create_playlist",
             "add_songs_to_playlist", "rename_playlist", "remove_song_from_playlist",
             "apply_playlist_change", "get_operation"}
@@ -36,6 +37,13 @@ async def check(exe, live):
             tools = {t.name for t in (await session.list_tools()).tools}
             assert tools == (EXPECTED if live else {"search_songs", "get_my_playlists", "get_playlist_tracks"})
             print("discovered", len(tools), flush=True)
+            if not live:
+                managed = StdioServerParameters(command=str(exe), args=["--web","--manage"], cwd=folder, env=env)
+                async with stdio_client(managed) as (r,w), ClientSession(r,w) as check_session:
+                    await check_session.initialize()
+                    names = {t.name for t in (await check_session.list_tools()).tools}
+                    assert names == EXPECTED, names.symmetric_difference(EXPECTED)
+                    print("managed tools",len(names),flush=True)
 
             async def call(tool, **params):
                 assert tool in {"get_my_playlists", "get_playlist_tracks", "create_playlist",

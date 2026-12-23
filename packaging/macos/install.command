@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")"
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
-base="$HOME/Library/Application Support/MeloPilot/0.7.0"
+base="$HOME/Library/Application Support/MeloPilot/0.9.0"
 exe="$base/MeloPilot"
 if [[ "$(uname -m)" != "arm64" ]]; then
   echo "本版本需要 Apple 芯片的 Mac。"

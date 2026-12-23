@@ -314,7 +314,7 @@ class ManagementTests(unittest.TestCase):
     def test_managed_stdio_and_legacy_read_only(self):
         async def run():
             async with connect(ROOT / "server.py", "--web", "--manage") as (_, _, names):
-                self.assertCountEqual(names, MANAGEMENT | READ_ONLY | TOOLS | {"get_status", "start_login", "prepare_music_report", "generate_music_report"})
+                self.assertCountEqual(names, MANAGEMENT | READ_ONLY | TOOLS | {"export_playlist_backup", "get_status", "start_login", "sync_music_cache", "prepare_music_report", "generate_music_report"})
             async with connect(ROOT / "readonly_server.py", "--web") as (_, _, names):
                 self.assertCountEqual(names, READ_ONLY | TOOLS | {"get_status"})
         asyncio.run(run())

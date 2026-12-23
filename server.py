@@ -18,7 +18,7 @@ from music_mcp.permissions import MODES, read_mode, set_mode
 from music_mcp.worker_client import WorkerClient
 
 PROJECT = Path(__file__).resolve().parent
-VERSION = "0.7.0"
+VERSION = "0.9.0"
 
 
 def run_in_browser(operation, params, *, manage=False, client=None):
@@ -145,6 +145,8 @@ def build_server(library=None, *, offline=True, manage=False, changes=None):
         register(app, change)
         if not offline:
             from music_mcp.reports import register_reports
+            from music_mcp.cache import register_sync
+            register_sync(app, invoke)
             register_reports(app, invoke, hints)
     return app
 
