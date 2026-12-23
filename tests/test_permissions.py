@@ -32,12 +32,13 @@ class PermissionTests(unittest.TestCase):
     def test_cli_persists_without_touching_real_profile(self):
         def cli(*args):
             return subprocess.check_output([sys.executable, "server.py", *args],
-                                           env=dict(os.environ, HOME=str(self.folder)), text=True).strip()
+                                           env=dict(os.environ, HOME=str(self.folder), USERPROFILE=str(self.folder)), text=True).strip()
         self.assertEqual(cli("--show-mode"), "smart")
         for mode in ["auto", "safe", "smart"]:
             self.assertEqual(cli("--set-mode", mode), mode)
             self.assertEqual(cli("--show-mode"), mode)
-        self.assertEqual((self.folder / ".config/melopilot" / FILE).stat().st_mode & 0o777, 0o600)
+        if os.name != "nt":
+            self.assertEqual((self.folder / ".config/melopilot" / FILE).stat().st_mode & 0o777, 0o600)
 
     def test_invalid_settings_prompt(self):
         path = self.folder / FILE

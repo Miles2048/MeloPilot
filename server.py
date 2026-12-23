@@ -19,6 +19,7 @@ from music_mcp.worker_client import WorkerClient
 
 PROJECT = Path(__file__).resolve().parent
 VERSION = "0.10.0"
+LOGIN_FILE = "02-login.cmd" if sys.platform == "win32" else "02-登录.command"
 
 
 def run_in_browser(operation, params, *, manage=False, client=None):
@@ -27,7 +28,7 @@ def run_in_browser(operation, params, *, manage=False, client=None):
             return client.call(operation, params)
         except RuntimeError as exc:
             if str(exc) in ("AUTH_REQUIRED", "AUTH_EXPIRED"):
-                how = "请在用户要求登录时调用 start_login" if manage else "请双击 02-登录.command"
+                how = "请在用户要求登录时调用 start_login" if manage else f"请双击 {LOGIN_FILE}"
                 raise RuntimeError(f"{exc} 登录不可用。{how}，并用 get_status 核查。请勿自动重试写入。") from None
             raise
     with closing(WorkerClient(manage)) as worker:
@@ -78,7 +79,7 @@ def build_server(library=None, *, offline=True, manage=False, changes=None):
                          "PROFILE_BUSY":"busy", "LOGIN_IN_PROGRESS":"login_in_progress",
                          "LIBRARY_FORBIDDEN":"access_denied"}.get(code, "unavailable")
                 if state in ("login_required", "login_expired"):
-                    facts.update(library_access=False, next_step="start_login" if manage else "02-登录.command")
+                    facts.update(library_access=False, next_step="start_login" if manage else LOGIN_FILE)
                 if state == "access_denied":
                     facts["library_access"] = False
                 return dict(facts, state=state, reason=code)
@@ -152,6 +153,14 @@ def build_server(library=None, *, offline=True, manage=False, changes=None):
 
 
 def main(*, readonly=False):
+    if sys.platform == "win32":
+        for stream in (sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure"):
+                stream.reconfigure(encoding="utf-8")
+        if sys.argv[1:] == ["--native-dialog"]:
+            from music_mcp.windows import dialog
+            dialog()
+            return
     parser = argparse.ArgumentParser()
     parser.add_argument("--web", "--upstream", action="store_true",
                         help="Use the integrated read-only browser provider instead of fixtures")

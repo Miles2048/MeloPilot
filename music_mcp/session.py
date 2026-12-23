@@ -12,21 +12,27 @@ def profile_lock(directory, name, *, login=False):
         raise RuntimeError("AUTH_REQUIRED")
     marker = directory / (name + ".release")
     with (directory / (name + ".lock")).open("a+") as lock:
-        if sys.platform != "win32":
-            import fcntl
-            deadline = time.monotonic() + 6
-            while True:
-                try:
+        # Lock a byte outside the status string so other Windows clients can
+        # still distinguish an interactive login from an idle worker.
+        deadline = time.monotonic() + 6
+        while True:
+            try:
+                if sys.platform == "win32":
+                    import msvcrt
+                    lock.seek(32)
+                    msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
                     fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    break
-                except BlockingIOError:
-                    lock.seek(0)
-                    if lock.read(8) == "login":
-                        raise RuntimeError("LOGIN_IN_PROGRESS") from None
-                    if time.monotonic() >= deadline:
-                        raise RuntimeError("PROFILE_BUSY") from None
-                    marker.touch(mode=0o600)
-                    time.sleep(0.2)
+                break
+            except (BlockingIOError, PermissionError):
+                lock.seek(0)
+                if lock.read(8) == "login":
+                    raise RuntimeError("LOGIN_IN_PROGRESS") from None
+                if time.monotonic() >= deadline:
+                    raise RuntimeError("PROFILE_BUSY") from None
+                marker.touch(mode=0o600)
+                time.sleep(0.2)
         marker.unlink(missing_ok=True)
         lock.seek(0)
         lock.truncate()

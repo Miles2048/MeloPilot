@@ -7,7 +7,9 @@ import sysconfig
 target = Path("dist/MeloPilot/Licenses")
 target.mkdir(exist_ok=True)
 shutil.copy("LICENSE", target / "apple-music-mcp-MIT.txt")
-shutil.copy(Path(sysconfig.get_path("stdlib")) / "LICENSE.txt", target / "Python.txt")
+stdlib = Path(sysconfig.get_path("stdlib"))
+license_file = next(p for p in (stdlib / "LICENSE.txt", stdlib.parent / "LICENSE.txt") if p.exists())
+shutil.copy(license_file, target / "Python.txt")
 for dist in distributions():
     name = dist.metadata["Name"]
     for f in dist.files or []:

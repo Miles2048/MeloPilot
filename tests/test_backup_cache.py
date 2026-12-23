@@ -1,3 +1,4 @@
+import os
 import json
 from pathlib import Path
 import tempfile
@@ -162,7 +163,8 @@ class StorageTests(unittest.TestCase):
             root=Path(temp)
             path=Path(export(data,"json",root)["path"])
             self.assertEqual(json.loads(path.read_text()),data)
-            self.assertEqual(path.stat().st_mode & 0o777,0o600)
+            if os.name != "nt":
+                self.assertEqual(path.stat().st_mode & 0o777,0o600)
             with Path(export(data,"csv",root)["path"]).open() as f:
                 rows=list(csv.reader(f))
                 self.assertEqual([r[1] for r in rows[1:]],["'=1+1","夜,风"])

@@ -1,3 +1,4 @@
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -54,7 +55,8 @@ class ReportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             a,b=[publish(page,Path(folder)) for _ in range(2)]
             self.assertNotEqual(a,b)
-            self.assertEqual(a.stat().st_mode & 0o777,0o600)
+            if os.name != "nt":
+                self.assertEqual(a.stat().st_mode & 0o777,0o600)
 
     def test_empty(self):
         self.tracks=[]

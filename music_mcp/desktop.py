@@ -15,6 +15,9 @@ def doctor():
         names = {"chrome": "Google Chrome", "msedge": "Microsoft Edge"}
         if browser == "chromium":
             installed = Path(driver.chromium.executable_path).is_file()
+        elif sys.platform == "win32":
+            from .windows import browser_installed
+            installed = browser_installed(browser)
         elif sys.platform == "darwin":
             installed = any((base / (names[browser] + ".app")).exists()
                             for base in (Path("/Applications"), Path.home() / "Applications"))
@@ -25,4 +28,4 @@ def doctor():
                               driver_ready=True, browser=browser, browser_installed=installed,
                               profile_present=(CONFIG_DIR / browser).is_dir(),
                               permission_mode=read_mode(CONFIG_DIR),
-                              native_confirmation=sys.platform == "darwin" and Path("/usr/bin/osascript").exists())))
+                              native_confirmation=sys.platform == "win32" or sys.platform == "darwin" and Path("/usr/bin/osascript").exists())))

@@ -187,7 +187,11 @@ def handle(data, manage, session):
 def main(*, manage=False):
     with closing(BrowserSession()) as session:
         while True:
-            if sys.platform != "win32" and session.page is not None:
+            if sys.platform == "win32":
+                from music_mcp.windows import has_input
+                if not has_input(sys.stdin.buffer, session.release_if_idle):
+                    break
+            elif session.page is not None:
                 if not select.select([sys.stdin], [], [], 0.5)[0]:
                     session.release_if_idle()
                     continue

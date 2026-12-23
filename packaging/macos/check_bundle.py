@@ -21,6 +21,9 @@ async def check(exe, live):
     with tempfile.TemporaryDirectory() as folder:
         env = {"HOME": str(Path.home()) if live else folder, "PATH": "/no-external-runtimes",
                "LANG": "en_US.UTF-8", "APPLE_MUSIC_BROWSER_CHANNEL": "chrome"}
+        if os.name == "nt":
+            env.update(USERPROFILE=env["HOME"], PATH=os.environ["SYSTEMROOT"] + r"\System32",
+                       SYSTEMROOT=os.environ["SYSTEMROOT"], TEMP=folder, TMP=folder)
         facts = json.loads(subprocess.check_output([exe, "--doctor"], env=env, cwd=folder, timeout=30))
         assert facts["bundled"] and facts["driver_ready"]
         if not live:
@@ -43,6 +46,9 @@ async def check(exe, live):
                     await check_session.initialize()
                     names = {t.name for t in (await check_session.list_tools()).tools}
                     assert names == EXPECTED, names.symmetric_difference(EXPECTED)
+                    if os.name == "nt":
+                        result = await check_session.call_tool("get_status", {})
+                        assert json.loads(result.content[0].text)["state"] == "login_required"
                     print("managed tools",len(names),flush=True)
 
             async def call(tool, **params):

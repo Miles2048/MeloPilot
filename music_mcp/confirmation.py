@@ -28,7 +28,7 @@ end run
 
 
 def confirm(change):
-    if sys.platform != "darwin":
+    if sys.platform not in ("darwin", "win32"):
         return Declined.UNAVAILABLE
     verb = {"create": "新建歌单", "append": "追加歌曲", "rename": "重命名歌单",
             "remove": "仅从此歌单移除歌曲"}[change["action"]]
@@ -51,6 +51,19 @@ def confirm(change):
         label = "下一页" if start + 6 < len(lines) else "确认" + verb
         body = "\n".join(text + lines[start:start + 6])
         try:
+            if sys.platform == "win32":
+                from pathlib import Path
+                cmd = [sys.executable]
+                if not getattr(sys, "frozen", False):
+                    cmd.append(str(Path(__file__).resolve().parents[1] / "server.py"))
+                result = subprocess.run(cmd + ["--native-dialog"], input=body+"\n\n"+label+"？",
+                                        encoding="utf-8", capture_output=True, creationflags=0x08000000,
+                                        timeout=max(0, deadline - time.monotonic()))
+                if result.returncode or result.stdout.strip() not in ("yes", "no"):
+                    return Declined.UNAVAILABLE
+                if result.stdout.strip() != "yes":
+                    return Declined.CANCELLED
+                continue
             result = subprocess.run(["/usr/bin/osascript", "-e", DIALOG, "--", body, label],
                                     capture_output=True, text=True, timeout=max(0, deadline - time.monotonic()))
         except subprocess.TimeoutExpired:
