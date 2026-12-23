@@ -14,6 +14,7 @@ import auth
 import browser_worker
 import server
 from music_mcp.library import read
+from music_mcp.insights import TOOLS
 from tests.stdio import READ_ONLY, ROOT, connect
 
 FIXTURE = json.loads((ROOT / "tests/fixtures/gta_vi.json").read_text(encoding="utf-8"))
@@ -160,7 +161,7 @@ class IntegratedServerTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_web_whitelist_and_validation_before_browser(self):
         app = server.build_server(offline=False)
-        self.assertCountEqual([t.name for t in await app.list_tools()], READ_ONLY | {"get_status"})
+        self.assertCountEqual([t.name for t in await app.list_tools()], READ_ONLY | TOOLS | {"get_status"})
         with patch.object(server, "run_in_browser") as worker:
             for name, params in [
                 ("create_playlist", {}), ("get_my_playlists", {}),

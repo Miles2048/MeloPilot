@@ -10,7 +10,8 @@ import os
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-EXPECTED = {"list_operations", "recover_operations", "get_status", "start_login", "search_songs", "get_my_playlists", "get_playlist_tracks", "create_playlist",
+EXPECTED = {"prepare_music_report", "generate_music_report", "list_playlists", "get_playlist_info", "analyze_playlist", "compare_playlists",
+            "get_track_details", "resolve_tracks", "list_operations", "recover_operations", "get_status", "start_login", "search_songs", "get_my_playlists", "get_playlist_tracks", "create_playlist",
             "add_songs_to_playlist", "rename_playlist", "remove_song_from_playlist",
             "apply_playlist_change", "get_operation"}
 

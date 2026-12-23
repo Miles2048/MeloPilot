@@ -327,7 +327,7 @@ wheels = [
 
 [[package]]
 name = "melopilot"
-version = "0.5.2"
+version = "0.7.0"
 source = { virtual = "." }
 dependencies = [
     { name = "mcp" },

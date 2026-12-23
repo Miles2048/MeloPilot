@@ -55,6 +55,9 @@ async ({ operation, params }) => {
             name: s.attributes.name,
             artist: s.attributes.artistName,
             album: s.attributes.albumName,
+            genres: s.attributes.genreNames ?? [],
+            release_date: s.attributes.releaseDate ?? null,
+            url: s.attributes.url ?? null,
             isrc: s.attributes.isrc ?? null,
             duration_ms: s.attributes.durationInMillis ?? null,
         };
@@ -73,6 +76,12 @@ async ({ operation, params }) => {
         }
     }
 
+    if (operation === 'library_page') {
+        const res = await get('/v1/me/library/songs?limit=100&offset=' + params.offset);
+        const body = bodyOf(res);
+        const items = rows(res).map(s => ({...song(s), catalog_id:s.attributes.playParams?.catalogId ?? null}));
+        return {items, total:body.meta?.total ?? null, more:!!body.next};
+    }
     if (operation === 'check_access') {
         // Validate one page but never return the user's playlists.
         rows(await get('/v1/me/library/playlists?limit=1'));
@@ -86,8 +95,13 @@ async ({ operation, params }) => {
         if (!body.results) throw Error("READ_FAILED");
         return (body.results.songs?.data || []).map(song);
     }
-    if (operation === 'get_my_playlists') {
+    if (operation === 'list_playlists' || operation === 'get_my_playlists') {
         const playlists = await pages('/v1/me/library/playlists');
+        if (operation === 'list_playlists') {
+            return playlists.map(p => ({id:p.id, name:p.attributes.name,
+                editable:p.attributes.canEdit ?? null, count:p.attributes.trackCount ?? null,
+                modified:p.attributes.lastModifiedDate ?? null}));
+        }
         return playlists.filter(p => p.attributes.name === params.name).map(p => ({
             id: p.id,
             name: p.attributes.name,
@@ -98,7 +112,9 @@ async ({ operation, params }) => {
         const data = rows(res);
         if (data.length !== 1) throw Error('INCOMPLETE_PAGE');
         const p = data[0];
-        return {id: p.id, name: p.attributes.name, editable: p.attributes.canEdit};
+        return {id: p.id, name: p.attributes.name, editable: p.attributes.canEdit,
+                description:p.attributes.description?.standard ?? null,
+                modified:p.attributes.lastModifiedDate ?? null};
     }
     if (operation === 'get_playlist_tracks') {
         const tracks = await pages('/v1/me/library/playlists/' + encodeURIComponent(params.playlist_id) + '/tracks');
@@ -119,6 +135,9 @@ async ({ operation, params }) => {
         return tracks.map((t, i) => {
             const ref = t.type === 'songs' ? t : catalog.get(t.id);
             return { index: i + 1, ...song(t), type: t.type, catalog_id: ref?.id ?? null,
+                     genres: ref?.attributes?.genreNames ?? t.attributes.genreNames ?? [],
+                     release_date: ref?.attributes?.releaseDate ?? t.attributes.releaseDate ?? null,
+                     url: ref?.attributes?.url ?? null,
                      isrc: ref?.attributes?.isrc ?? t.attributes.isrc ?? null };
         });
     }

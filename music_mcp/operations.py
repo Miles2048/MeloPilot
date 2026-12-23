@@ -64,20 +64,24 @@ def journal(path: Path):
     return db
 
 
-def snapshot(library, pid):
+def snapshot(library, pid, *, append_prefix=0):
     require(ID.fullmatch(pid), "INVALID_PLAYLIST_ID")
     meta = library.playlist_meta(pid)
     require(meta["id"] == pid and meta.get("editable") is not False, "PLAYLIST_UNAVAILABLE")
     rows = library.get_playlist_tracks(pid)
-    require(all(row.get("index") == i and row.get("id") and row.get("catalog_id")
+    require(all(row.get("index") == i and row.get("id") and (row.get("catalog_id") or
+                (i <= append_prefix and row.get("type") == "library-songs" and
+                 row.get("name") and row.get("artist")))
                 for i, row in enumerate(rows, 1)), "INCOMPLETE_SNAPSHOT")
-    return {"name": meta["name"], "ids": [r["catalog_id"] for r in rows],
+    # Only an existing append prefix may contain unmapped members. The position
+    # marker isn't a catalog ID. Verify the real membership IDs independently.
+    return {"name": meta["name"], "ids": [r.get("catalog_id") or f"unmapped@{r['index']}" for r in rows],
             "members": [r["id"] for r in rows]}, rows
 
 
 def build_plan(lib, action, args):
     pid = args.get("playlist_id", "")
-    before, rows = (snapshot(lib, pid) if action != "create" else
+    before, rows = (snapshot(lib, pid, append_prefix=100000 if action == "append" else 0) if action != "create" else
                     ({"name": "", "ids": [], "members": []}, []))
     name = args.get("name", before["name"])
     require(name.strip() and len(name) <= 150 and name.isprintable(), "INVALID_NAME")
@@ -100,6 +104,15 @@ def build_plan(lib, action, args):
                 "DUPLICATE_TRACK")
         catalog = {t.id: t for t in lib.provider.by_ids(lib.storefront, target)}
         require(all(i in catalog for i in target), "UNRESOLVED_TRACKS")
+        if action == "append":
+            recordings = {r["isrc"] for r in rows if r.get("isrc")}
+            names = {(r["name"].casefold(), r["artist"].casefold()) for r in rows if not r.get("catalog_id")}
+            for i in target:
+                song = catalog[i]
+                require((not song.isrc or song.isrc not in recordings) and
+                        (song.title.casefold(), song.artist.casefold()) not in names, "DUPLICATE_TRACK")
+                if song.isrc:
+                    recordings.add(song.isrc)
         plan["changes"] = [{"catalog_id": i, "name": catalog[i].title, "artist": catalog[i].artist}
                            for i in target]
         plan["expected"].extend(target)
@@ -243,7 +256,8 @@ class Changes:
         if plan["action"] == "remove":
             self.lib.prepare_removal(plan)
         if plan["playlist_id"]:
-            current, _ = snapshot(self.lib, plan["playlist_id"])
+            current, _ = snapshot(self.lib, plan["playlist_id"],
+                                  append_prefix=len(plan["before"]["ids"]) if plan["action"] == "append" else 0)
             require(current == plan["before"], "STALE_PLAN")
         if plan["action"] in ("create", "rename"):
             require(not self.lib.get_my_playlists(plan["name"]), "NAME_CONFLICT")
@@ -337,7 +351,10 @@ class Changes:
                         pid = hits[0]["id"]
                     else:
                         require(pid, "NAME_NOT_FOUND")
-                now, _ = snapshot(self.lib, pid)
+                prefix = len(plan["before"]["ids"]) if plan["action"] == "append" else 0
+                now, _ = snapshot(self.lib, pid, append_prefix=prefix)
+                if prefix:
+                    require(now["members"][:prefix] == plan["before"]["members"], "MEMBERS_CHANGED")
                 expected, actual = plan["expected"], now["ids"]
                 details.update(observed=len(actual), order_verified=actual == expected,
                                missing=dict(Counter(expected) - Counter(actual)),
@@ -357,7 +374,7 @@ class Changes:
                     details["issue"] = "ORDER_MISMATCH"
             except Exception as exc:
                 details["issue"] = str(exc) if str(exc) in {
-                    "NOT_UNIQUE", "NAME_NOT_FOUND", "AUTH_REQUIRED", "INCOMPLETE_PAGE", "INCOMPLETE_SNAPSHOT",
+                    "MEMBERS_CHANGED", "NOT_UNIQUE", "NAME_NOT_FOUND", "AUTH_REQUIRED", "INCOMPLETE_PAGE", "INCOMPLETE_SNAPSHOT",
                     "LIBRARY_FORBIDDEN", "PLAYLIST_UNAVAILABLE"} else "READ_FAILED"
             with self.db:
                 self.db.execute("""UPDATE changes SET state=?,result=? WHERE plan_id=?

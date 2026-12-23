@@ -17,6 +17,7 @@ from music_mcp.operations import MANAGEMENT, Changes, Refused, journal
 from music_mcp.permissions import read_mode
 from music_mcp.removal import open_removal, click_removal
 from music_mcp.library import read
+from music_mcp.insights import TOOLS, lookup
 from music_mcp.provider import Track
 
 MUSICKIT = (Path(__file__).parent / "music_mcp/musickit.js").read_text(encoding="utf-8")
@@ -122,7 +123,7 @@ class BrowserSession:
 
 def execute(data, *, manage=False, session=None):
     operation = data["operation"]
-    if operation not in READS | {"get_status"} and not (manage and operation in MANAGEMENT):
+    if operation not in READS | TOOLS | {"get_status", "library_page"} and not (manage and operation in MANAGEMENT):
         raise ValueError("UNSUPPORTED_OPERATION")
     if session is None:
         with closing(BrowserSession()) as one:
@@ -133,6 +134,13 @@ def execute(data, *, manage=False, session=None):
             raise RuntimeError("READ_FAILED")
         return dict(state="ready", library_access=True, storefront=lib.storefront,
                     browser_reused=session.used > 1, browser_starts=session.starts)
+    if operation == "library_page":
+        offset = data["params"]["offset"]
+        if type(offset) is not int or offset < 0:
+            raise ValueError("INVALID_OFFSET")
+        return lib.request(operation, offset=offset)
+    if operation in TOOLS:
+        return lookup(lib, operation, data["params"])
     if operation in READS:
         return read(lib, operation, data["params"])
     epoch = CONFIG_DIR / (channel() + ".epoch")

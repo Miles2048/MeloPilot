@@ -13,11 +13,12 @@ from mcp.types import ToolAnnotations
 
 from music_mcp.library import OfflineLibrary, read
 from music_mcp.tools import register
+from music_mcp.insights import register_insights
 from music_mcp.permissions import MODES, read_mode, set_mode
 from music_mcp.worker_client import WorkerClient
 
 PROJECT = Path(__file__).resolve().parent
-VERSION = "0.5.2"
+VERSION = "0.7.0"
 
 
 def run_in_browser(operation, params, *, manage=False, client=None):
@@ -57,6 +58,7 @@ def build_server(library=None, *, offline=True, manage=False, changes=None):
         return json.dumps(result, ensure_ascii=False)
 
     if not offline:
+        register_insights(app, invoke, hints)
         from auth import CONFIG_DIR, channel
         login = None
 
@@ -141,6 +143,9 @@ def build_server(library=None, *, offline=True, manage=False, changes=None):
                 result = run_in_browser(operation, params, manage=True, client=worker)
             return json.dumps(result, ensure_ascii=False)
         register(app, change)
+        if not offline:
+            from music_mcp.reports import register_reports
+            register_reports(app, invoke, hints)
     return app
 
 

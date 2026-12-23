@@ -6,6 +6,7 @@ import subprocess
 import sys
 from time import perf_counter
 
+from music_mcp.insights import TOOLS
 from tests.stdio import READ_ONLY, ROOT, connect
 
 UPSTREAM = ROOT / ".upstream"
@@ -29,8 +30,8 @@ async def probe(script, expected, *args, executable=sys.executable):
 
 async def main(compare_upstream=False):
     await probe(ROOT / "server.py", READ_ONLY)
-    await probe(ROOT / "server.py", READ_ONLY | {"get_status"}, "--web")
-    await probe(ROOT / "readonly_server.py", READ_ONLY | {"get_status"}, "--upstream")
+    await probe(ROOT / "server.py", READ_ONLY | TOOLS | {"get_status"}, "--web")
+    await probe(ROOT / "readonly_server.py", READ_ONLY | TOOLS | {"get_status"}, "--upstream")
     if not compare_upstream:
         return
 

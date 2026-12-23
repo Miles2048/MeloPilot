@@ -12,6 +12,7 @@ from music_mcp.operations import Changes, MANAGEMENT, Refused, journal
 from music_mcp.provider import FakeProvider
 from music_mcp.confirmation import Declined, confirm
 from server import build_server
+from music_mcp.insights import TOOLS
 from tests.stdio import READ_ONLY, ROOT, connect
 
 IDS = ["1807108572", "1582910596", "254813665"]
@@ -313,7 +314,7 @@ class ManagementTests(unittest.TestCase):
     def test_managed_stdio_and_legacy_read_only(self):
         async def run():
             async with connect(ROOT / "server.py", "--web", "--manage") as (_, _, names):
-                self.assertCountEqual(names, MANAGEMENT | READ_ONLY | {"get_status", "start_login"})
+                self.assertCountEqual(names, MANAGEMENT | READ_ONLY | TOOLS | {"get_status", "start_login", "prepare_music_report", "generate_music_report"})
             async with connect(ROOT / "readonly_server.py", "--web") as (_, _, names):
-                self.assertCountEqual(names, READ_ONLY | {"get_status"})
+                self.assertCountEqual(names, READ_ONLY | TOOLS | {"get_status"})
         asyncio.run(run())
