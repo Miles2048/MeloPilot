@@ -18,6 +18,6 @@ cp packaging/macos/mode.command 'dist/MeloPilot/03-权限模式.command'
 cp packaging/macos/guide.txt 'dist/MeloPilot/使用说明.txt'
 .venv/bin/python packaging/macos/check_bundle.py dist/MeloPilot/MeloPilot
 cd dist
-archive=MeloPilot-0.9.0-macOS-arm64.zip
+archive=MeloPilot-0.10.0-macOS-arm64.zip
 ditto -c -k --norsrc --keepParent MeloPilot "$archive"
 LC_ALL=C shasum -a 256 "$archive" > "$archive.sha256"

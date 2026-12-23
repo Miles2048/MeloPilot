@@ -18,7 +18,7 @@ from music_mcp.permissions import MODES, read_mode, set_mode
 from music_mcp.worker_client import WorkerClient
 
 PROJECT = Path(__file__).resolve().parent
-VERSION = "0.9.0"
+VERSION = "0.10.0"
 
 
 def run_in_browser(operation, params, *, manage=False, client=None):

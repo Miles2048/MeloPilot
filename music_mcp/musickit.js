@@ -55,6 +55,7 @@ async ({ operation, params }) => {
             name: s.attributes.name,
             artist: s.attributes.artistName,
             album: s.attributes.albumName,
+            artwork: s.attributes.artwork?.url ?? null,
             genres: s.attributes.genreNames ?? [],
             release_date: s.attributes.releaseDate ?? null,
             url: s.attributes.url ?? null,
@@ -138,6 +139,7 @@ async ({ operation, params }) => {
                      genres: ref?.attributes?.genreNames ?? t.attributes.genreNames ?? [],
                      release_date: ref?.attributes?.releaseDate ?? t.attributes.releaseDate ?? null,
                      url: ref?.attributes?.url ?? null,
+                     artwork: ref?.attributes?.artwork?.url ?? t.attributes.artwork?.url ?? null,
                      isrc: ref?.attributes?.isrc ?? t.attributes.isrc ?? null };
         });
     }

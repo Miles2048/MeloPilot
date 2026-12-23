@@ -33,7 +33,7 @@ def stats(rows):
     for t in rows:
         if t.get("artist"):
             artists[t["artist"]] += 1
-        genres.update(dict.fromkeys((g for g in t.get("genres", []) if g not in ("Music", "音乐")), 1))
+        genres.update(dict.fromkeys((g for g in t.get("genres", []) if g and g not in ("Music", "音乐")), 1))
         year = (t.get("release_date") or "")[:4]
         if year.isdigit():
             years[int(year)//10*10] += 1

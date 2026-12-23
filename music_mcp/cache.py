@@ -10,8 +10,33 @@ def initialize(db):
     db.executescript("""
     CREATE TABLE IF NOT EXISTS cached_songs(
       scope TEXT, sid TEXT, pos INTEGER, payload TEXT, PRIMARY KEY(scope,sid));
+    CREATE TABLE IF NOT EXISTS monthly_library(
+        scope TEXT, month TEXT, fetched INTEGER, ids TEXT, PRIMARY KEY(scope,month));
     CREATE TABLE IF NOT EXISTS song_sync(scope TEXT PRIMARY KEY, fetched INTEGER);
     """)
+
+
+def remember_month(db, scope, stamp, ids):
+    month = time.strftime("%Y-%m", time.localtime(stamp))
+    db.execute("INSERT OR REPLACE INTO monthly_library VALUES(?,?,?,?)",
+               (scope,month,stamp,json.dumps(sorted(ids))))
+    db.execute("""DELETE FROM monthly_library WHERE scope=? AND month NOT IN
+               (SELECT month FROM monthly_library WHERE scope=? ORDER BY month DESC LIMIT 13)""",
+               (scope,scope))
+
+
+def timeline(db, scope):
+    result = []
+    previous = None
+    for month, fetched, payload in db.execute(
+            "SELECT month,fetched,ids FROM monthly_library WHERE scope=? ORDER BY month", (scope,)):
+        ids = set(json.loads(payload))
+        item = dict(month=month, count=len(ids), fetched=fetched)
+        if previous is not None:
+            item.update(added=len(ids-previous), removed=len(previous-ids))
+        result.append(item)
+        previous = ids
+    return result
 
 
 def sync_songs(db, scope, rows):
@@ -21,6 +46,9 @@ def sync_songs(db, scope, rows):
         db.execute("BEGIN IMMEDIATE")
         old = {r[0]: (r[1],r[2]) for r in db.execute(
             "SELECT sid,pos,payload FROM cached_songs WHERE scope=?", (scope,))}
+        stamp = db.execute("SELECT fetched FROM song_sync WHERE scope=?", (scope,)).fetchone()
+        if stamp:
+            remember_month(db, scope, stamp[0], old)
         added = changed = moved = 0
         for pos,row in enumerate(rows):
             key = row["id"]
@@ -38,7 +66,9 @@ def sync_songs(db, scope, rows):
                 continue
             db.execute("INSERT OR REPLACE INTO cached_songs VALUES(?,?,?,?)", (scope,key,pos,payload))
         db.executemany("DELETE FROM cached_songs WHERE scope=? AND sid=?", ((scope,k) for k in old))
-        db.execute("INSERT OR REPLACE INTO song_sync VALUES(?,?)", (scope,int(time.time())))
+        now = int(time.time())
+        remember_month(db, scope, now, [r["id"] for r in rows])
+        db.execute("INSERT OR REPLACE INTO song_sync VALUES(?,?)", (scope,now))
     return dict(total=len(rows), added=added, changed=changed, moved=moved, removed=len(old))
 
 
@@ -49,7 +79,7 @@ def cached(db, scope, lib, op, p):
             return sync_songs(db, scope, library_rows(lambda op, **k: lib.request(op, **k)))
         stamp = db.execute("SELECT fetched FROM song_sync WHERE scope=?", (scope,)).fetchone()
         require(stamp is not None,"SYNC_LIBRARY_FIRST")
-        return dict(fetched=stamp[0], rows=[json.loads(r[0]) for r in db.execute(
+        return dict(fetched=stamp[0], history=timeline(db,scope), rows=[json.loads(r[0]) for r in db.execute(
             "SELECT payload FROM cached_songs WHERE scope=? ORDER BY pos",(scope,))])
     if op == "cache_index":
         items = lib.request("list_playlists")
