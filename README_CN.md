@@ -2,11 +2,22 @@
 
 **简体中文** · [English](README.md)
 
+## 让 Codex 或 Claude Code 帮你安装
+
+**[AI 配置指南](https://github.com/Miles2048/MeloPilot/blob/main/AI_SETUP.md)** · 复制下面这段话给 AI。
+
+```text
+请阅读以下指南，在这台电脑上为当前 AI 客户端安装并配置 MeloPilot。自动识别平台、校验安装包、复用已有配置。需要登录时打开窗口让我自己登录，最后只读验证，不修改歌单。
+https://raw.githubusercontent.com/Miles2048/MeloPilot/main/AI_SETUP.md
+```
+
+**[Windows x64](https://github.com/Miles2048/MeloPilot/releases/download/v0.10.0/MeloPilot-0.10.0-Windows-x64.zip)** · **[macOS Apple silicon](https://github.com/Miles2048/MeloPilot/releases/download/v0.10.0/MeloPilot-0.10.0-macOS-arm64.zip)** · [v0.10.0 Release](https://github.com/Miles2048/MeloPilot/releases/tag/v0.10.0)
+
 **用自然语言整理 Apple Music，也给自己的音乐收藏写一封信。**
 
 MeloPilot 是运行在本机的 MCP 服务。连接 Codex 或 Claude Code 后，你可以让 AI 读懂歌单之间的联系，挑选新歌，生成可离线阅读的 HTML 报告，也可以明确要求它创建或修改歌单。
 
-**[下载 v0.10.0 · Apple 芯片 Mac 预览版](https://github.com/Miles2048/MeloPilot/releases/tag/v0.10.0)**　[Windows x64](#windows-x64-预览版) · [Mac 快速开始](#快速开始) · [私人音乐手记](#私人音乐手记) · [按歌单推荐音乐](#按歌单推荐音乐) · [权限模式](#权限模式) · [源码快速复测](#源码快速复测)
+[Windows x64](#windows-x64-预览版) · [Mac 快速开始](#快速开始) · [私人音乐手记](#私人音乐手记) · [按歌单推荐音乐](#按歌单推荐音乐) · [权限模式](#权限模式) · [源码快速复测](#源码快速复测)
 
 ## 最近更新
 
@@ -20,7 +31,7 @@ MeloPilot 是运行在本机的 MCP 服务。连接 Codex 或 Claude Code 后，
 
 ## Windows x64 预览版
 
-面向 Windows 10 和 11 的 x64 电脑。登录 GitHub，在 [Windows 构建任务](https://github.com/Miles2048/MeloPilot/actions/workflows/windows.yml) 中选择成功的运行，下载 MeloPilot-Windows-x64 附件。先解压附件，再将其中的应用 ZIP 解压到固定的个人目录。保留与 MeloPilot.exe 同级的 _internal 文件夹。便携包内置运行环境，未签名，请保留系统安全设置。
+面向 Windows 10 和 11 的 x64 电脑。直接下载上方 Windows ZIP，解压到固定的个人目录，保留与 MeloPilot.exe 同级的 _internal 文件夹。便携包内置运行环境，未签名，请保留系统安全设置。
 
 1. 安装 Chrome。双击 `01-register.cmd`，为已安装的 Codex 或 Claude Code 命令行客户端注册。也可以手动配置 MeloPilot.exe 的绝对路径和两个独立参数 `--web`、`--manage`。只读模式仅传 `--web`。
 2. 双击 `02-login.cmd`，在专用 Chrome 窗口自行登录，重启客户端后查询 `get_status`。

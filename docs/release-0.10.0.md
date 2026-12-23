@@ -1,6 +1,12 @@
 # 私人音乐手记 2.0 · Personal Music Journal 2.0
 
-[中文说明](https://github.com/Miles2048/MeloPilot/blob/v0.10.0/README.md) · [English guide](https://github.com/Miles2048/MeloPilot/blob/v0.10.0/README.en.md)
+[中文说明](https://github.com/Miles2048/MeloPilot/blob/main/README_CN.md) · [English guide](https://github.com/Miles2048/MeloPilot/blob/main/README.md)
+
+**[AI 快速配置 / AI setup](https://github.com/Miles2048/MeloPilot/blob/main/AI_SETUP.md)**
+
+[Windows x64 ZIP](https://github.com/Miles2048/MeloPilot/releases/download/v0.10.0/MeloPilot-0.10.0-Windows-x64.zip) · [Apple silicon ZIP](https://github.com/Miles2048/MeloPilot/releases/download/v0.10.0/MeloPilot-0.10.0-macOS-arm64.zip)
+
+Windows 10/11 x64 预览版已补充至同一版本。解压到固定目录，依次运行 `01-register.cmd`、`02-login.cmd`。便携包未签名。Windows 源码来自 [f45526c](https://github.com/Miles2048/MeloPilot/commit/f45526c)，原 Mac 标签保持不变。
 
 > 给我做一份完整音乐画像，排除测试歌单，写一封音乐来信，附上分享海报。
 
@@ -14,7 +20,7 @@
 
 Compare your saved library with your playlists. Explore the mood map, embedded album art, light and dark themes, and an optional SVG poster. The collection calendar compares monthly snapshots, starting with a baseline. Listening history is not used.
 
-Download the Apple silicon ZIP under Assets. Existing installations need the new executable path shown above. This preview is not Developer ID signed or notarized. Keep system protections enabled.
+For the unsigned Windows x64 preview, extract the ZIP to a permanent folder, run `01-register.cmd`, then `02-login.cmd`. The Windows package was built from commit f45526c after the original tag. On Mac, download the Apple silicon ZIP under Assets. Existing installations need the new executable path shown above. This preview is not Developer ID signed or notarized. Keep system protections enabled.
 
 ```sh
 shasum -a 256 -c MeloPilot-0.10.0-macOS-arm64.zip.sha256

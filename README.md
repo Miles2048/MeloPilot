@@ -2,9 +2,20 @@
 
 [简体中文](README_CN.md) · **English**
 
+## Let Codex or Claude Code set it up
+
+**[AI setup guide](https://github.com/Miles2048/MeloPilot/blob/main/AI_SETUP.md)** · Copy this prompt into your AI client.
+
+```text
+Read the guide below and set up MeloPilot for my current AI client on this computer. Detect the platform, verify the download and reuse existing settings. If needed, open the sign-in window for me. Verify access without editing playlists.
+https://raw.githubusercontent.com/Miles2048/MeloPilot/main/AI_SETUP.md
+```
+
+**[Windows x64](https://github.com/Miles2048/MeloPilot/releases/download/v0.10.0/MeloPilot-0.10.0-Windows-x64.zip)** · **[macOS Apple silicon](https://github.com/Miles2048/MeloPilot/releases/download/v0.10.0/MeloPilot-0.10.0-macOS-arm64.zip)** · [v0.10.0 Release](https://github.com/Miles2048/MeloPilot/releases/tag/v0.10.0)
+
 Explore your Apple Music collection, turn it into a personal music journal, and manage playlists from Codex or Claude Code. MeloPilot runs locally as an MCP server. Your AI client writes the commentary and picks songs. MeloPilot retrieves the music data, matches recordings in your storefront, and verifies requested edits.
 
-[Download v0.10.0 for Apple silicon Macs](https://github.com/Miles2048/MeloPilot/releases/tag/v0.10.0) · [Windows x64](#windows-x64-preview) · [Mac quick start](#mac-quick-start) · [Playlist controls](#playlist-controls) · [Build and test](#build-and-test)
+[Windows x64](#windows-x64-preview) · [Mac quick start](#mac-quick-start) · [Playlist controls](#playlist-controls) · [Build and test](#build-and-test)
 
 ## Personal Music Journal 2.0
 
@@ -35,7 +46,7 @@ Call `generate_music_report` on the same connection within 30 minutes. Supply a 
 
 ## Windows x64 preview
 
-Target platforms are Windows 10 and 11 on x64. Download the **MeloPilot-Windows-x64** artifact from a successful [Windows build](https://github.com/Miles2048/MeloPilot/actions/workflows/windows.yml) while signed in to GitHub. Extract the artifact, then extract the inner application ZIP to a permanent user folder. Keep `_internal` alongside `MeloPilot.exe`. The portable build includes the runtime. It is unsigned. Keep Windows security protections enabled.
+Download the Windows x64 ZIP above for Windows 10 or 11 and extract it once into a permanent user folder. Keep `_internal` alongside `MeloPilot.exe`. The portable build includes the runtime. It is unsigned. Keep Windows security protections enabled.
 
 1. Install Chrome. Run `01-register.cmd` once for each installed Codex or Claude Code CLI. Alternatively set the MCP command to the absolute path of `MeloPilot.exe`, with separate arguments `--web` and `--manage`. Use just `--web` for read-only access.
 2. Run `02-login.cmd` and sign in yourself in the dedicated Chrome window. Restart your client and request `get_status`.
