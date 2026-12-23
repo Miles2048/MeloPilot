@@ -1,0 +1,19 @@
+MeloPilot 0.5.2 · Apple 芯片 Mac 本地测试版
+
+准备
+需要 Google Chrome、能访问 Apple Music 的网络、已开通相应资料库服务的 Apple 账号，以及支持本地 MCP 的客户端。自动注册需要已安装 Codex CLI 或 Claude Code 命令，任选其一即可。无需另装 Python、uv、Node.js 或 Playwright。未经过 Apple 开发者签名和公证。若系统阻止打开，请勿关闭系统安全保护，本包暂不适合公开分发。
+
+安装
+1. 完整解压，保留 _internal 文件夹。双击 01-安装.command。需要在哪个客户端使用，就在对应提示下输入 y 并按回车。已有的同名配置会保留。
+2. 双击 02-登录.command，在专用 Chrome 窗口登录。不要向聊天或终端发送密码和验证码。也可在客户端明确要求“用 melopilot 的 start_login 打开登录窗口”。登录完成后可说“用 get_status 检查 Apple Music 是否可用”。无需重新启动客户端，旧变更计划应重新预览。
+3. 关闭并重新打开已注册的客户端。先试着问“只读查找名为 test 的 Apple Music 歌单，告诉我有几张”。
+4. 默认使用智能模式，创建、追加和改名无需本机确认，移除歌曲会弹窗。双击 03-权限模式.command 可查看并切换。安全模式每次写入均需确认。全自动模式对所有已开放的写入免去本机弹窗，包括移除歌曲。此设置对本机当前用户的所有管理模式客户端生效。客户端可能另有授权提示。
+5. 只想查看方案时，请明确说“只预览，不执行”。单曲移除通过网页版的曲目菜单完成。若无法核对完整曲序或菜单不可用，服务会停止操作。若执行结果未知，请用原计划编号查询，不要新建计划重复执行。
+
+客户端没有命令行工具时
+在支持 STDIO 的客户端中手动填写程序路径（将 ~ 换成自己的用户主目录）
+~/Library/Application Support/MeloPilot/0.5.2/MeloPilot
+两个独立启动参数为 --web 和 --manage。仅需读取时只传 --web。两个参数都不传时为离线演示。
+
+卸载
+可通过客户端删除名为 melopilot 的注册，或在终端运行 codex mcp remove melopilot 或 claude mcp remove --scope user melopilot。退出客户端后可移除安装文件夹。~/.config/melopilot/ 是单独的本地登录及操作记录目录，含私人信息，不要分享。移除本地文件不会删除 Apple Music 云端歌单。

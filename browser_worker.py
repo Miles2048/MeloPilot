@@ -1,120 +1,193 @@
-"""
-Standalone script that runs JS in a browser.
-Reads JSON from stdin, writes JSON result to stdout.
-
-stdin can be either:
-  - Plain JS string (legacy — navigates to music.apple.com + waits for MusicKit)
-  - JSON object:
-      {
-        "js":                "...",   # required — JS to evaluate
-        "arg":               <value>, # optional — passed as 2nd arg to page.evaluate
-        "url":               "...",   # optional — URL to navigate to (default: music.apple.com)
-        "no_musickit":       true,    # optional — skip MusicKit auth wait
-        "capture_responses": "..."    # optional — URL substring; matching JSON responses
-                                      #   are collected and returned as result["captured"]
-      }
-"""
+"""One isolated MusicKit worker per MCP connection, based on the upstream worker (MIT)."""
 import json
-import os
 import sys
-from playwright.sync_api import sync_playwright
+import time
+import select
+from contextlib import ExitStack, suppress
+from music_mcp.session import profile_lock
+from music_mcp.worker_client import ERRORS
+from contextlib import closing
+from pathlib import Path
 
-STATE_PATH = os.path.expanduser("~/.config/apple-music-mcp/browser_state.json")
-BASE_URL = "https://music.apple.com"
+from playwright.sync_api import Error as BrowserError, TimeoutError as BrowserTimeout
+
+from auth import AUTHORIZED, CONFIG_DIR, channel, music_page
+from music_mcp.confirmation import confirm
+from music_mcp.operations import MANAGEMENT, Changes, Refused, journal
+from music_mcp.permissions import read_mode
+from music_mcp.removal import open_removal, click_removal
+from music_mcp.library import read
+from music_mcp.provider import Track
+
+MUSICKIT = (Path(__file__).parent / "music_mcp/musickit.js").read_text(encoding="utf-8")
+SUBMIT = (Path(__file__).parent / "music_mcp/submit.js").read_text(encoding="utf-8")
+READS = {"search_songs", "get_my_playlists", "get_playlist_tracks"}
 
 
-def main():
-    raw = sys.stdin.read()
+class WebLibrary:
+    """Reuse the same browser page for a complete read and any regional lookups."""
 
-    js = raw
-    arg = None
-    url = BASE_URL
-    no_musickit = False
-    capture_pattern = None
+    def __init__(self, page):
+        self.page = page
+        self.storefront = page.evaluate("() => MusicKit.getInstance().storefrontId")
+        self.provider = self
+        self.removal_button = None
+        self.removal_receipt = None
 
+    def request(self, operation, **params):
+        try:
+            return self.page.evaluate(MUSICKIT, {"operation": operation, "params": params})
+        except BrowserError as exc:
+            for code in ("INCOMPLETE_PAGE", "AUTH_REQUIRED", "LIBRARY_FORBIDDEN", "STOREFRONT_UNKNOWN"):
+                if code in str(exc):
+                    raise RuntimeError(code) from None
+            raise RuntimeError("READ_FAILED") from None
+
+    def search_songs(self, query, limit):
+        return self.request("search_songs", query=query, limit=limit)
+
+    def get_my_playlists(self, name=None):
+        if not name:
+            raise ValueError("PLAYLIST_NAME_REQUIRED")
+        return self.request("get_my_playlists", name=name)
+
+    def get_playlist_tracks(self, playlist_id):
+        return self.request("get_playlist_tracks", playlist_id=playlist_id)
+
+    def playlist_meta(self, playlist_id):
+        return self.request("playlist_meta", playlist_id=playlist_id)
+
+    def prepare_removal(self, plan):
+        self.removal_button = open_removal(self.page, plan, AUTHORIZED)
+        if self.page.evaluate("() => MusicKit.getInstance().storefrontId") != self.storefront:
+            raise Refused("STALE_PLAN")
+
+    def submit(self, plan):
+        if plan["action"] == "remove":
+            button, self.removal_button = self.removal_button, None
+            self.removal_receipt = click_removal(self.page, plan, button)
+            # A click alone cannot establish success. Reconcile by the planned playlist ID.
+            return None
+        return self.page.evaluate(SUBMIT, {k: plan.get(k) for k in
+                                  ("action", "playlist_id", "storefront", "body")})
+
+    def catalog(self, region, **filters):
+        rows = self.request("catalog", region=region, **filters)
+        return [Track(r["id"], r["name"], r["artist"], r["isrc"], r["duration_ms"]) for r in rows]
+
+    def by_ids(self, region, ids):
+        return [track for start in range(0, len(ids), 25)
+                for track in self.catalog(region, ids=ids[start:start + 25])]
+
+    def by_isrc(self, region, code):
+        return self.catalog(region, isrc=code)
+
+
+IDLE_SECONDS = 90
+
+
+class BrowserSession:
+    def __init__(self):
+        self.stack = ExitStack()
+        self.page = self.marker = None
+        self.used = self.starts = 0
+        self.last_used = 0
+        self.was_authorized = False
+
+    def close(self):
+        self.page = self.marker = None
+        self.used = 0
+        with suppress(BrowserError):
+            self.stack.close()
+
+    def release_if_idle(self):
+        if self.page is not None and (self.marker.exists() or
+                time.monotonic() - self.last_used >= IDLE_SECONDS or self.page.is_closed()):
+            self.close()
+
+    def acquire(self):
+        self.release_if_idle()
+        if self.page is None:
+            self.marker = self.stack.enter_context(profile_lock(CONFIG_DIR, channel()))
+            self.page = self.stack.enter_context(music_page())
+            self.starts += 1
+        try:
+            self.page.wait_for_function(AUTHORIZED, timeout=2000 if self.used else 12000)
+        except BrowserTimeout:
+            raise RuntimeError("AUTH_REQUIRED") from None
+        self.used += 1
+        self.was_authorized = True
+        return WebLibrary(self.page)
+
+
+def execute(data, *, manage=False, session=None):
+    operation = data["operation"]
+    if operation not in READS | {"get_status"} and not (manage and operation in MANAGEMENT):
+        raise ValueError("UNSUPPORTED_OPERATION")
+    if session is None:
+        with closing(BrowserSession()) as one:
+            return execute(data, manage=manage, session=one)
+    lib = session.acquire()
+    if operation == "get_status":
+        if lib.request("check_access") is not True:
+            raise RuntimeError("READ_FAILED")
+        return dict(state="ready", library_access=True, storefront=lib.storefront,
+                    browser_reused=session.used > 1, browser_starts=session.starts)
+    if operation in READS:
+        return read(lib, operation, data["params"])
+    epoch = CONFIG_DIR / (channel() + ".epoch")
+    generation = epoch.read_text() if epoch.exists() else "initial"
+    if not lib.storefront:
+        raise Refused("STOREFRONT_UNKNOWN")
+    scope = f"{channel()}:{generation}:{lib.storefront}"
+    with closing(journal(CONFIG_DIR / "operations.sqlite")) as db:
+        changes = Changes(lib, db, scope, confirm, mode=lambda: read_mode(CONFIG_DIR))
+        try:
+            return changes.dispatch(operation, data["params"])
+        except Refused as exc:
+            return {"state": "refused", "reason": str(exc)}
+
+
+def handle(data, manage, session):
     try:
-        data = json.loads(raw)
-        if isinstance(data, dict) and "js" in data:
-            js = data["js"]
-            arg = data.get("arg")
-            url = data.get("url", BASE_URL)
-            no_musickit = bool(data.get("no_musickit", False))
-            capture_pattern = data.get("capture_responses")  # URL substring to capture
-    except Exception:
-        pass
+        result = execute(data, manage=manage, session=session)
+        session.last_used = time.monotonic()
+        if data["operation"] == "apply_playlist_change":
+            # Do not keep an open menu or stale post-mutation view.
+            if isinstance(result, dict) and result.get("action") == "remove":
+                session.close()
+            elif result.get("state") in ("refused", "outcome_unknown"):
+                session.close()
+        return {"result": result}
+    except BrowserTimeout:
+        code = "BROWSER_TIMEOUT"
+    except BrowserError:
+        code = "BROWSER_UNAVAILABLE"
+    except Exception as exc:
+        code = str(exc) if str(exc) in ERRORS else "READ_FAILED"
+    session.close()
+    if code == "AUTH_REQUIRED" and session.was_authorized:
+        code = "AUTH_EXPIRED"
+    return {"error": code}
 
-    if not no_musickit and not os.path.exists(STATE_PATH):
-        print(json.dumps({"error": "Not authorized. Run auth.py first."}))
-        sys.exit(1)
 
-    with sync_playwright() as p:
-        browser = p.chromium.launch(
-            headless=True,
-            args=["--disable-blink-features=AutomationControlled"],
-        )
-        ctx_kwargs = dict(
-            user_agent=(
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                "AppleWebKit/537.36 (KHTML, like Gecko) "
-                "Chrome/124.0.0.0 Safari/537.36"
-            ),
-            viewport={"width": 1280, "height": 800},
-            locale="en-US",
-        )
-        if os.path.exists(STATE_PATH):
-            ctx_kwargs["storage_state"] = STATE_PATH
-        context = browser.new_context(**ctx_kwargs)
-
-        if no_musickit:
-            # Hide automation fingerprints so sites like Spotify don't detect headless Chrome
-            context.add_init_script("""
-                Object.defineProperty(navigator, 'webdriver', { get: () => undefined });
-                Object.defineProperty(navigator, 'plugins',   { get: () => [1, 2, 3, 4, 5] });
-                Object.defineProperty(navigator, 'languages', { get: () => ['en-US', 'en'] });
-                window.chrome = { runtime: {}, loadTimes: () => {}, csi: () => {}, app: {} };
-            """)
-
-        page = context.new_page()
-
-        # Set up response capture BEFORE navigating so we don't miss early requests
-        captured = []
-        if capture_pattern:
-            def on_response(response):
-                if capture_pattern in response.url:
-                    try:
-                        body = response.json()
-                        captured.append({"url": response.url, "body": body})
-                    except Exception:
-                        pass
-            page.on("response", on_response)
-
-        wait_until = "networkidle" if no_musickit else "load"
-        page.goto(url, wait_until=wait_until, timeout=60000)
-
-        if not no_musickit:
-            page.wait_for_function("""
-                () => {
-                    try {
-                        const mk = MusicKit.getInstance();
-                        return mk && mk.isAuthorized;
-                    } catch(e) { return false; }
-                }
-            """, timeout=30000)
-
-        if arg is not None:
-            js_result = page.evaluate(js, arg)
-        else:
-            js_result = page.evaluate(js)
-
-        browser.close()
-
-    if capture_pattern:
-        result = {"js_result": js_result, "captured": captured}
-    else:
-        result = js_result
-
-    print(json.dumps(result))
+def main(*, manage=False):
+    with closing(BrowserSession()) as session:
+        while True:
+            if sys.platform != "win32" and session.page is not None:
+                if not select.select([sys.stdin], [], [], 0.5)[0]:
+                    session.release_if_idle()
+                    continue
+            line = sys.stdin.buffer.readline()
+            if not line:
+                break
+            try:
+                reply = handle(json.loads(line), manage, session)
+            except (ValueError, TypeError):
+                reply = {"error": "BROWSER_WORKER_FAILED"}
+            print(json.dumps(reply), flush=True)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main(manage=sys.argv[1:] == ["--manage"]))

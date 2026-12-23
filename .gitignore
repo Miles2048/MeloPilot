@@ -1,9 +1,18 @@
+.upstream/
+.uv-cache/
 .venv/
 __pycache__/
-*.pyc
-*.pyo
+*.py[cod]
 .env
-
-# Apple Music auth — contains session cookies, never commit
+.env.*
 browser_state.json
-~/.config/apple-music-mcp/
+*.sqlite*
+.DS_Store
+build/
+dist/
+.pyinstaller/
+*.spec
+
+# Local handover notes and browser profiles
+/Apple Music MCP - Windows *.md
+/.config/

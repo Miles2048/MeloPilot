@@ -1,2 +1,4 @@
-#!/bin/bash
-exec /Users/DaveNadkarni/.local/bin/uv run --directory /Users/DaveNadkarni/apple-music-mcp python /Users/DaveNadkarni/apple-music-mcp/server.py
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+exec uv run --frozen python server.py "$@"

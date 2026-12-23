@@ -1,0 +1,233 @@
+{
+  "us": [
+    {
+      "id": "1807108572",
+      "title": "Love Is A Long Road",
+      "artist": "Tom Petty"
+    },
+    {
+      "id": "332666166",
+      "title": "Self Control",
+      "artist": "Laura Branigan"
+    },
+    {
+      "id": "273750255",
+      "title": "Out of Touch",
+      "artist": "Daryl Hall & John Oates"
+    },
+    {
+      "id": "1441343539",
+      "title": "Miami",
+      "artist": "Will Smith"
+    },
+    {
+      "id": "1604292352",
+      "title": "Crockett's Theme",
+      "artist": "Jan Hammer"
+    },
+    {
+      "id": "1442447970",
+      "title": "Nightcall",
+      "artist": "Kavinsky"
+    },
+    {
+      "id": "1674217008",
+      "title": "Midnight City",
+      "artist": "M83"
+    },
+    {
+      "id": "1488408568",
+      "title": "Blinding Lights",
+      "artist": "The Weeknd"
+    },
+    {
+      "id": "1076060806",
+      "title": "In the Air Tonight",
+      "artist": "Phil Collins"
+    },
+    {
+      "id": "1440778713",
+      "title": "Hustlin'",
+      "artist": "Rick Ross"
+    },
+    {
+      "id": "1580656816",
+      "title": "RICKY",
+      "artist": "Denzel Curry"
+    },
+    {
+      "id": "1878803062",
+      "title": "Ultimate",
+      "artist": "Denzel Curry"
+    },
+    {
+      "id": "1867424669",
+      "title": "Legend Has It",
+      "artist": "Run The Jewels"
+    },
+    {
+      "id": "259751738",
+      "title": "Genesis",
+      "artist": "Justice"
+    },
+    {
+      "id": "1776033041",
+      "title": "Danza Kuduro",
+      "artist": "Don Omar feat. Lucenzo",
+      "isrc": "USUM71020778",
+      "duration_ms": 198787
+    },
+    {
+      "id": "1828034903",
+      "title": "Gasolina",
+      "artist": "Daddy Yankee"
+    },
+    {
+      "id": "1622045635",
+      "title": "Tití Me Preguntó",
+      "artist": "Bad Bunny"
+    },
+    {
+      "id": "254800938",
+      "title": "Conga",
+      "artist": "Gloria Estefan & Miami Sound Machine",
+      "isrc": "USSM18500167",
+      "duration_ms": 252467
+    }
+  ],
+  "cn": [
+    {
+      "id": "1472166281",
+      "title": "Danza Kuduro",
+      "artist": "Don Omar feat. Lucenzo",
+      "isrc": "FR43Y1100020",
+      "version": "Version MTO",
+      "duration_ms": 216000
+    },
+    {
+      "id": "1542752783",
+      "title": "Danza Kuduro",
+      "artist": "Don Omar feat. Lucenzo",
+      "isrc": "FR43Y1100020",
+      "version": "Version MTO",
+      "duration_ms": 216000
+    },
+    {
+      "id": "1687589308",
+      "title": "Danza Kuduro",
+      "artist": "Don Omar feat. Lucenzo",
+      "isrc": "FR43Y1000060",
+      "version": "",
+      "duration_ms": 196000
+    },
+    {
+      "id": "1463939442",
+      "title": "Danza Kuduro",
+      "artist": "Don Omar feat. Lucenzo",
+      "isrc": "FR43Y1000060",
+      "version": "",
+      "duration_ms": 196000
+    },
+    {
+      "id": "synthetic-conga",
+      "title": "Conga",
+      "artist": "Miami Sound Machine & Gloria Estefan",
+      "isrc": "USSM18500167",
+      "duration_ms": 255000
+    },
+    {
+      "id": "254813665",
+      "title": "Conga",
+      "artist": "Miami Sound Machine & Gloria Estefan",
+      "isrc": "USSM18500167",
+      "duration_ms": 252533
+    },
+    {
+      "id": "1622045635",
+      "title": "Tití Me Preguntó",
+      "artist": "Bad Bunny"
+    },
+    {
+      "id": "1828034903",
+      "title": "Gasolina",
+      "artist": "Daddy Yankee"
+    },
+    {
+      "id": "1582910596",
+      "title": "Danza Kuduro",
+      "artist": "Don Omar feat. Lucenzo",
+      "isrc": "USUM71020778",
+      "duration_ms": 198787
+    },
+    {
+      "id": "259751738",
+      "title": "Genesis",
+      "artist": "Justice"
+    },
+    {
+      "id": "1867424669",
+      "title": "Legend Has It",
+      "artist": "Run The Jewels"
+    },
+    {
+      "id": "1878803062",
+      "title": "Ultimate",
+      "artist": "Denzel Curry"
+    },
+    {
+      "id": "1580656816",
+      "title": "RICKY",
+      "artist": "Denzel Curry"
+    },
+    {
+      "id": "1440778713",
+      "title": "Hustlin'",
+      "artist": "Rick Ross"
+    },
+    {
+      "id": "1076060806",
+      "title": "In the Air Tonight",
+      "artist": "Phil Collins"
+    },
+    {
+      "id": "1488408568",
+      "title": "Blinding Lights",
+      "artist": "The Weeknd"
+    },
+    {
+      "id": "1674217008",
+      "title": "Midnight City",
+      "artist": "M83"
+    },
+    {
+      "id": "1442447970",
+      "title": "Nightcall",
+      "artist": "Kavinsky"
+    },
+    {
+      "id": "1604292352",
+      "title": "Crockett's Theme",
+      "artist": "Jan Hammer"
+    },
+    {
+      "id": "1441343539",
+      "title": "Miami",
+      "artist": "Will Smith"
+    },
+    {
+      "id": "273750255",
+      "title": "Out of Touch",
+      "artist": "Daryl Hall & John Oates"
+    },
+    {
+      "id": "332666166",
+      "title": "Self Control",
+      "artist": "Laura Branigan"
+    },
+    {
+      "id": "1807108572",
+      "title": "Love Is A Long Road",
+      "artist": "Tom Petty"
+    }
+  ]
+}
