@@ -1,0 +1,40 @@
+name: Assemble verified macOS release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published version without v
+        required: true
+        type: string
+      sha256:
+        description: Expected SHA-256 from the locally tested ZIP
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  assemble:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verify uploaded parts and publish the original archive
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+          EXPECTED: ${{ inputs.sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$EXPECTED" =~ ^[a-f0-9]{64}$ ]]
+          archive="MeloPilot-$VERSION-macOS-arm64.zip"
+          tag="v$VERSION"
+          gh release download "$tag" --pattern "$archive.part??" --pattern "$archive.sha256"
+          cat "$archive".part[0-9][0-9] > "$archive"
+          printf '%s  %s\n' "$EXPECTED" "$archive" | sha256sum -c -
+          printf '%s  %s\n' "$EXPECTED" "$archive" | cmp - "$archive.sha256"
+          gh release upload "$tag" "$archive"
