@@ -1,0 +1,42 @@
+name: Publish verified Windows package
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Existing release version without v
+        required: true
+      run_id:
+        description: Successful main Windows x64 run
+        required: true
+      sha256:
+        description: Independently verified ZIP digest
+        required: true
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verify Windows build and attach to the existing release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+          RUN_ID: ${{ inputs.run_id }}
+          EXPECTED: ${{ inputs.sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$RUN_ID" =~ ^[0-9]+$ && "$EXPECTED" =~ ^[a-f0-9]{64}$ ]]
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID" |
+            jq -e '.conclusion == "success" and .head_branch == "main" and .path == ".github/workflows/windows.yml" and .head_repository.full_name == env.GH_REPO'
+          archive="MeloPilot-$VERSION-Windows-x64.zip"
+          gh release view "v$VERSION" --json tagName
+          gh run download "$RUN_ID" -n MeloPilot-Windows-x64
+          printf '%s  %s\n' "$EXPECTED" "$archive" | sha256sum -c -
+          printf '%s  %s\n' "$EXPECTED" "$archive" | cmp - <(tr -d '\r' < "$archive.sha256")
+          gh release upload "v$VERSION" "$archive" "$archive.sha256"
