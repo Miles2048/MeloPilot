@@ -12,8 +12,8 @@ Invoke-Checked $python @('probe.py')
 Invoke-Checked $python @('regression.py','--preview')
 Invoke-Checked $python @('-m','PyInstaller','--noconfirm','--onedir','--name','MeloPilot',
     '--specpath','build','--workpath','build/pyi','--distpath','dist',
-    '--add-data','music_mcp/*.json:music_mcp','--add-data','music_mcp/*.js:music_mcp',
-    '--add-data','LICENSE:.','--copy-metadata','mcp','--copy-metadata','playwright',
+    '--add-data',"$PWD/music_mcp/*.json:music_mcp",'--add-data',"$PWD/music_mcp/*.js:music_mcp",
+    '--add-data',"$PWD/LICENSE:.",'--copy-metadata','mcp','--copy-metadata','playwright',
     '--exclude-module','tkinter','--exclude-module','pytest','server.py')
 Invoke-Checked $python @('packaging/macos/licenses.py')
 Get-ChildItem packaging/windows/*.cmd | ForEach-Object {
